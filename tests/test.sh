@@ -19,6 +19,8 @@ done
 [[ -z $(ls -A "$t/tmp" | grep -v "^uv-") ]] || falla "no quedan archivos temporales de la conversion"
 [[ $(hoja "$t/doc.pdf") == 595*x841* ]] || falla "el PDF simple es una hoja A4 vertical"
 [[ $(hoja "$t/doc-paginado.pdf") == 842*x595* ]] || falla "el PDF paginado es una hoja A4 apaisada con dos paginas por cara"
+izquierda=$(pdftotext -bbox -f 1 -l 1 "$t/doc-paginado.pdf" - | grep -o 'xMin="[0-9.]*"' | tr -dc '0-9.\n' | sort -n | head -1)
+(( ${izquierda%.*} <= 25 )) || falla "el PDF paginado tiene la mitad de margen que antes, unos 23 pt en vez de 46 (tiene $izquierda)"
 paginas() { pdfinfo "$1" | awk '/^Pages/ {print $2}'; }
 (( $(paginas "$t/doc-doble.pdf") != $(paginas "$t/doc.pdf") )) || falla "el PDF doble se compone distinto del simple"
 

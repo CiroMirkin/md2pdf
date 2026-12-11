@@ -22,7 +22,7 @@ from pathlib import Path
 import pymupdf
 
 W, H = 842.0, 595.0  # A4 apaisada, en puntos
-MARGEN = 18.0
+MARGEN = 9.0
 RESPIRO = 6.0  # puntos de blanco que se dejan alrededor del texto con --recortar
 LINEA = 1.0
 GRIS = (0.25, 0.25, 0.25)

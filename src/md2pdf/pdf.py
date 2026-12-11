@@ -780,6 +780,7 @@ def main():
     ap.add_argument("entrada", type=Path)
     ap.add_argument("-f", "--formato", choices=["columnas", "simple", "cuadernillo"], default="columnas")
     ap.add_argument("--color", action="store_true", help="admite diagramas a color y resalta el codigo con colores")
+    ap.add_argument("--margen", type=float, default=MARGIN / inch, help="margen de la pagina, en pulgadas")
     ap.add_argument("-o", "--salida", type=Path)
     a = ap.parse_args()
     out = str(a.salida or a.entrada.with_suffix(".pdf"))
@@ -792,13 +793,14 @@ def main():
         booklet(buf, out)
     else:
         cols = 2 if a.formato == "columnas" else 1
+        margin = a.margen * inch
         # una columna y una sola pagina: jerarquia tipografica de informe-cambios, si sigue entrando en una
-        if render(text, out, cols, A4, base, a.color) == 1 and cols == 1:
+        if render(text, out, cols, A4, base, a.color, margin=margin) == 1 and cols == 1:
             try:
-                if render(text, out, cols, A4, base, a.color, informe=True) != 1:
+                if render(text, out, cols, A4, base, a.color, margin=margin, informe=True) != 1:
                     raise ValueError
             except Exception:
-                render(text, out, cols, A4, base, a.color)
+                render(text, out, cols, A4, base, a.color, margin=margin)
     print(out)
 
 

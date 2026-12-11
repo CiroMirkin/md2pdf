@@ -32,7 +32,7 @@ case "$modo" in
   simple)   salida="$base.pdf";        convertir "$entrada" -f simple -o "$salida" ;;
   doble)    salida="$base-doble.pdf";  convertir "$entrada" -f columnas -o "$salida" ;;
   paginado) salida="$base-paginado.pdf"
-            convertir "$entrada" -f simple -o "$tmp/simple.pdf" &&
+            convertir "$entrada" -f simple --margen 0.3 -o "$tmp/simple.pdf" &&
               py "$src/paginar.py" "$tmp/simple.pdf" -o "$salida" >>"$log" 2>&1 ;;
 esac || falla "$(tail -n 3 "$log")"
 
