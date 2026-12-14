@@ -18,7 +18,7 @@ Es para quien escribe notas, apuntes o documentación en Markdown y quiere pasar
 
 ## Features
 
-- Tres formatos: simple, doble (dos columnas) y paginado (para imprimir).
+- Tres formatos: simple, doble (dos columnas) y paginado (para imprimir), y una variante de simple y paginado para los doc de learn, con las citas numeradas.
 - Salida en A4 con texto justificado y guionado, número de sección en el margen y fecha en la primera página.
 - Los bloques de código llevan rótulo y resaltado en escala de grises. También admite tablas, diagramas SVG e imágenes (PNG, JPG, WebP), locales o de internet; las remotas se descargan al convertir.
 - El `.deb` suma las acciones de Nemo y arma el submenú del usuario. Las librerías de Python las baja `uv` la primera vez.
@@ -28,6 +28,8 @@ Es para quien escribe notas, apuntes o documentación en Markdown y quiere pasar
 | PDF simple | `nombre.pdf` | A4, una columna |
 | PDF doble | `nombre-doble.pdf` | A4, dos columnas justificado |
 | PDF paginado | `nombre-paginado.pdf` | Simple, con dos páginas por cara para imprimir doble faz |
+| PDF learn | `nombre.pdf` | Simple, para un doc de learn: cada cita es un número que lleva a la bibliografía |
+| PDF learn paginado | `nombre-paginado.pdf` | Paginado, con las citas de learn |
 
 ## Instalación
 
@@ -40,7 +42,7 @@ nemo -q
 ```
 
 > [!NOTE]
-> El submenú de Nemo se arma por usuario. El instalador lo hace para quien corrió `sudo`; para otros usuarios ejecutá `md2pdf-menu`. Sin eso, las tres opciones aparecen sueltas en el menú.
+> El submenú de Nemo se arma por usuario. El instalador lo hace para quien corrió `sudo`; para otros usuarios ejecutá `md2pdf-menu`. Sin eso, las opciones aparecen sueltas en el menú.
 
 ## Uso
 
@@ -52,7 +54,11 @@ Desde la terminal:
 md2pdf simple archivo.md      # archivo.pdf
 md2pdf doble archivo.md       # archivo-doble.pdf
 md2pdf paginado archivo.md    # archivo-paginado.pdf
+md2pdf learn doc.md           # doc.pdf, con citas numeradas
+md2pdf learn-paginado doc.md  # doc-paginado.pdf, con citas numeradas
 ```
+
+En los modos learn, un enlace a una fuente de la sección `## Fuentes` pasa a ser el número de esa fuente: arriba, a la mitad del tamaño del texto, al 55% de opacidad y enlazado a la bibliografía. Si la cita va sola entre paréntesis, `([Autor](url))`, el número reemplaza al paréntesis; en medio de la prosa el texto del enlace queda y el número va detrás. La bibliografía numera las fuentes y muestra cada enlace completo. Los enlaces que no están en `## Fuentes` no cambian.
 
 El comando imprime la ruta del PDF generado. Con `MD2PDF_SILENCIO=1` no muestra la notificación de escritorio.
 

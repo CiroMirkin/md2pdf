@@ -9,6 +9,10 @@ Texto de entrada: `# ` titulo, `## ` seccion, `### ` subseccion, parrafos separa
 linea en blanco, bloques de `- ` vinetas, bloques de `> ` cita (sangrados), y `**negrita**`,
 `*italica*` o `_italica_`, `[texto](url)` y `codigo` dentro del texto. El resto se copia tal cual.
 
+Con --learn (doc de learn), un enlace a una fuente de `## Fuentes` pasa a ser su numero, arriba, a
+la mitad del tamano del texto y al 55% de opacidad, enlazado a la fuente. La bibliografia numera las
+fuentes y muestra sus enlaces completos.
+
 Un bloque ```lenguaje [rotulo] ... ``` es codigo: monoespaciado, con los saltos de linea tal cual
 y resaltado en grises (palabras clave en negrita; comentarios en italica y gris oscuro, igual
 que los textos entre comillas). El rotulo, si
@@ -112,7 +116,61 @@ def inline(s):
     # `_` solo en los bordes de una palabra, y sin cruzar las etiquetas ya puestas
     s = re.sub(r"(?<!\w)_(?![\s_])((?:<(\w+)\b[^>]*>.*?</\2>|[^<])+?)(?<![\s_])_(?!\w)", r"<i>\1</i>", s)
     s = re.sub("\x02(\\d+)\x02", lambda m: urls[int(m.group(1))], s)
+    s = re.sub("\x03([\\d,]+)\x03", lambda m: cite_marks(m.group(1).split(",")), s)
+    s = re.sub("\x04(\\d+)\x04", r'<a name="ref-\1"/>', s)
     return re.sub(r"\x00(\d+)\x00", lambda m: f'<font face="Courier">{escape(plain(codes[int(m.group(1))]))}</font>', s)
+
+
+CITE_ALPHA = 0.55  # numero de cita de los doc de learn
+BIBLIOGRAPHY = re.compile(r"(?m)^## (?:Fuentes|Bibliograf[ií]a|Referencias)\s*$")
+LINK = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)\s]+)\)")
+
+
+def cite_marks(numbers):
+    """Numeros de cita arriba, a la mitad del tamano del texto, cada uno enlazado a su fuente."""
+    marks = [f'<a href="#ref-{n}"><super size="50%" rise="50%"><font color="rgba(0,0,0,{CITE_ALPHA})">{n}</font></super></a>' for n in numbers]
+    return '<super size="50%" rise="50%"><font color="rgba(0,0,0,{0})">,</font></super>'.format(CITE_ALPHA).join(marks)
+
+
+def citations(text):
+    """Doc de learn: un enlace a una fuente de la bibliografia pasa a ser el numero de esa fuente.
+    Entre parentesis el numero reemplaza al texto del enlace (y a los parentesis, si solo hay citas);
+    en la prosa el texto queda y el numero va detras. En la bibliografia cada fuente lleva su numero
+    y su enlace completo a la vista."""
+    m = BIBLIOGRAPHY.search(text)
+    if not m:
+        return text
+    end = re.search(r"(?m)^## ", text[m.end():])
+    body, biblio, rest = text[:m.start()], text[m.start():m.end() + (end.start() if end else len(text))], text[m.end() + end.start():] if end else ""
+    number, n = {}, 0
+
+    def source(line):
+        nonlocal n
+        if not re.match(r"\s*[-*] ", line):
+            return line
+        n += 1
+        for url in LINK.findall(line):
+            number.setdefault(url[1], n)
+        item = LINK.sub(lambda l: f"{l[1]} [{l[2]}]({l[2]})", re.sub(r"^\s*[-*] ", "", line))
+        return f"{n}. \x04{n}\x04{item}"
+
+    biblio = "\n".join(source(l) for l in biblio.split("\n"))
+    cited = lambda url: url in number
+
+    def parenthesis(p):
+        space, inside = p.group(1), p.group(2)
+        links = [l for l in LINK.finditer(inside) if cited(l[2])]
+        if not links:
+            return p.group(0)
+        if not re.sub(r"[\s,;]|\by\b", "", LINK.sub(lambda l: "" if cited(l[2]) else l[0], inside)):
+            # solo citas: el numero va pegado a la palabra de antes
+            return "\x03" + ",".join(dict.fromkeys(str(number[l[2]]) for l in links)) + "\x03"
+        return space + "(" + LINK.sub(lambda l: f"\x03{number[l[2]]}\x03" if cited(l[2]) else l[0], inside) + ")"
+
+    # el texto de un enlace puede tener parentesis
+    body = re.sub(r"( ?)\(((?:\[[^\]]*\]\([^)\s]*\)|[^()])*)\)", parenthesis, body)
+    body = LINK.sub(lambda l: f"{l[1]}\x03{number[l[2]]}\x03" if cited(l[2]) else l[0], body)
+    return body + biblio + rest
 
 
 class Block(Paragraph):
@@ -582,9 +640,11 @@ def bands(story, cols):
     return out
 
 
-def story_from(text, body, head, sub, title_style, quote, figure, table, code, page_h, simple=False):
+def story_from(text, body, head, sub, title_style, quote, figure, table, code, page_h, simple=False, learn=False):
     title, story = None, []
     text, codes = fences(text)
+    if learn:
+        text = citations(text)
     section, subsection = 0, 0
 
     def numbered(style, ref, line):
@@ -604,6 +664,9 @@ def story_from(text, body, head, sub, title_style, quote, figure, table, code, p
         if all(re.match(r"\d+[.)] ", l) for l in lines):
             # lista numerada: el numero va en negrita y entre parentesis, "(2)"
             style = ParagraphStyle("n", parent=body, leftIndent=18, bulletIndent=0, bulletFontName="Helvetica-Bold")
+            if "\x04" in block:
+                # bibliografia de learn: sin justificar ni separar en silabas, asi los enlaces largos se parten donde haga falta
+                style = ParagraphStyle("f", parent=style, alignment=TA_LEFT, hyphenationLang=None)
             story += [Block(inline(l.split(" ", 1)[1]), style, bulletText=f"({l.split('.')[0].split(')')[0]})") for l in lines]
             continue
         if len(lines) == 1 and re.fullmatch(r"\x01\d+\x01", lines[0]):
@@ -672,7 +735,7 @@ def syllables(word, _es=[]):
     return [] if word in CODE_WORDS else _es[0].iterate(word)
 
 
-def render(text, out, cols, pagesize, base, color, margin=MARGIN, informe=False):
+def render(text, out, cols, pagesize, base, color, margin=MARGIN, informe=False, learn=False):
     """`informe`: jerarquia tipografica de los PDF de informe-cambios (titulo 32, seccion 22, subseccion 12,5, cuerpo 10)."""
     LAST_DRAWN.clear()
     if informe:
@@ -719,7 +782,7 @@ def render(text, out, cols, pagesize, base, color, margin=MARGIN, informe=False)
         lines = highlight(source, lang, color)
         return Code(lines, label, wide=cols > 1 and longest(lines) > code_chars(col_w))
 
-    title, story = story_from(text, body, head, sub, title_style, quote, figure, table, code, H - 2 * margin, simple=cols == 1)
+    title, story = story_from(text, body, head, sub, title_style, quote, figure, table, code, H - 2 * margin, simple=cols == 1, learn=learn)
     if story and isinstance(story[-1], Figures):
         story[-1].last = True
     has_wide = any(is_wide(f) for f in story)
@@ -781,6 +844,7 @@ def main():
     ap.add_argument("-f", "--formato", choices=["columnas", "simple", "cuadernillo"], default="columnas")
     ap.add_argument("--color", action="store_true", help="admite diagramas a color y resalta el codigo con colores")
     ap.add_argument("--margen", type=float, default=MARGIN / inch, help="margen de la pagina, en pulgadas")
+    ap.add_argument("--learn", action="store_true", help="doc de learn: las citas pasan a numeros que llevan a la bibliografia")
     ap.add_argument("-o", "--salida", type=Path)
     a = ap.parse_args()
     out = str(a.salida or a.entrada.with_suffix(".pdf"))
@@ -788,19 +852,20 @@ def main():
     base = a.entrada.resolve().parent
     if a.formato == "cuadernillo":
         buf = io.BytesIO()
-        render(text, buf, 1, A5, base, a.color, margin=0.5 * inch)
+        render(text, buf, 1, A5, base, a.color, margin=0.5 * inch, learn=a.learn)
         buf.seek(0)
         booklet(buf, out)
     else:
         cols = 2 if a.formato == "columnas" else 1
         margin = a.margen * inch
         # una columna y una sola pagina: jerarquia tipografica de informe-cambios, si sigue entrando en una
-        if render(text, out, cols, A4, base, a.color, margin=margin) == 1 and cols == 1:
+        page = lambda **k: render(text, out, cols, A4, base, a.color, margin=margin, learn=a.learn, **k)
+        if page() == 1 and cols == 1:
             try:
-                if render(text, out, cols, A4, base, a.color, margin=margin, informe=True) != 1:
+                if page(informe=True) != 1:
                     raise ValueError
             except Exception:
-                render(text, out, cols, A4, base, a.color, margin=margin)
+                page()
     print(out)
 
 

@@ -65,13 +65,26 @@ grep -aq "$web/destino" "$t/rota.pdf" && grep -aq 'http://127.0.0.1:1/b.png' "$t
 printf '# Titulo\n\n[![](./foto.png)](https://x.org/local)\n' > "$t/local.md"
 md2pdf simple "$t/local.md" >/dev/null && (( $(imagenes "$t/local.pdf") == 1 )) || falla "una imagen local con enlace se inserta"
 
+# doc de learn: las citas pasan a numeros que llevan a la bibliografia
+printf '# Tema\n\n## Marco\n\nUna idea citada ([Autor, "Obra"](https://a.org/obra)) y otra ([B](https://b.org/b), que agrega algo). Según [Autor](https://a.org/obra) es asi.\n\n## Fuentes\n\n- Autor, ["Obra"](https://a.org/obra), 2020.\n- B, [sitio](https://b.org/b).\n' > "$t/learn.md"
+md2pdf learn "$t/learn.md" >/dev/null || falla "un doc de learn se convierte"
+md2pdf learn-paginado "$t/learn.md" >/dev/null || falla "un doc de learn se convierte paginado"
+[[ $(hoja "$t/learn-paginado.pdf") == 842*x595* ]] || falla "el doc de learn paginado es una hoja A4 apaisada"
+texto=$(pdftotext "$t/learn.pdf" - | tr '\n' ' ')
+[[ $texto == *"Una idea citada1 y otra (2, que agrega algo). Según Autor1 es asi."* ]] || falla "cada cita queda como el numero de su fuente ($texto)"
+[[ $texto == *"https://a.org/obra"*"https://b.org/b"* ]] || falla "la bibliografia muestra el enlace completo ($texto)"
+alto() { pdftotext -bbox "$t/learn.pdf" - | grep ">$1<" | head -1 | sed -E 's/.*yMin="([0-9.]+)" xMax="[0-9.]+" yMax="([0-9.]+)".*/\2-\1/' | bc; }
+[[ $(echo "$(alto 2) * 2 <= $(alto otra) * 1.15" | bc) == 1 ]] || falla "el numero mide la mitad del texto"
+grep -aq '/ca \.55' "$t/learn.pdf" || falla "el numero tiene 55%% de opacidad"
+grep -aq '/Dest' "$t/learn.pdf" || falla "el numero enlaza a su fuente en la bibliografia"
+
 echo x > "$t/a.txt"
 md2pdf simple "$t/a.txt" 2>/dev/null && falla "un archivo que no es .md se rechaza"
 
 j="$t/tree.json"; md2pdf-menu "$j" >/dev/null; md2pdf-menu "$j" >/dev/null
-python3 - "$j" <<'PY' || falla "el submenu PDF queda una sola vez con sus tres opciones"
+python3 - "$j" <<'PY' || falla "el submenu PDF queda una sola vez con sus cinco opciones"
 import json,sys
 d=json.load(open(sys.argv[1]))["toplevel"]
-assert len(d)==1 and len(d[0]["children"])==3, d
+assert len(d)==1 and len(d[0]["children"])==5, d
 PY
 echo OK

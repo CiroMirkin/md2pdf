@@ -4,7 +4,8 @@ import json, sys
 from pathlib import Path
 
 ruta = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / ".config/nemo/actions-tree.json"
-ACCIONES = ["md2pdf-simple.nemo_action", "md2pdf-doble.nemo_action", "md2pdf-paginado.nemo_action"]
+ACCIONES = ["md2pdf-simple.nemo_action", "md2pdf-doble.nemo_action", "md2pdf-paginado.nemo_action",
+            "md2pdf-learn.nemo_action", "md2pdf-learn-paginado.nemo_action"]
 GRUPO = "md2pdf-submenu"
 
 try:

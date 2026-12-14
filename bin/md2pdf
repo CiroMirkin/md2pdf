@@ -7,7 +7,7 @@ modo="${1:-}"; entrada="${2:-}"
 aviso() { [[ -z "${MD2PDF_SILENCIO:-}" ]] && command -v notify-send >/dev/null && notify-send -i application-pdf "md2pdf" "$1" || true; }
 falla() { echo "md2pdf: $1" >&2; aviso "Error: $1"; exit 1; }
 
-[[ "$modo" =~ ^(simple|doble|paginado)$ && -n "$entrada" ]] || { echo "uso: md2pdf {simple|doble|paginado} archivo.md" >&2; exit 2; }
+[[ "$modo" =~ ^(simple|doble|paginado|learn|learn-paginado)$ && -n "$entrada" ]] || { echo "uso: md2pdf {simple|doble|paginado|learn|learn-paginado} archivo.md" >&2; exit 2; }
 [[ -f "$entrada" ]] || falla "no existe $entrada"
 case "${entrada,,}" in *.md|*.markdown) ;; *) falla "no es un archivo .md" ;; esac
 
@@ -31,8 +31,11 @@ trap 'rm -rf "$log" "$tmp"' EXIT
 case "$modo" in
   simple)   salida="$base.pdf";        convertir "$entrada" -f simple -o "$salida" ;;
   doble)    salida="$base-doble.pdf";  convertir "$entrada" -f columnas -o "$salida" ;;
-  paginado) salida="$base-paginado.pdf"
-            convertir "$entrada" -f simple --margen 0.3 -o "$tmp/simple.pdf" &&
+  learn)    salida="$base.pdf";        convertir "$entrada" -f simple --learn -o "$salida" ;;
+  paginado|learn-paginado)
+            salida="$base-paginado.pdf"
+            extra=(); [[ "$modo" == learn-* ]] && extra=(--learn)
+            convertir "$entrada" -f simple --margen 0.3 "${extra[@]}" -o "$tmp/simple.pdf" &&
               py "$src/paginar.py" "$tmp/simple.pdf" -o "$salida" >>"$log" 2>&1 ;;
 esac || falla "$(tail -n 3 "$log")"
 
