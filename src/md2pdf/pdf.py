@@ -39,7 +39,8 @@ marcas `<details>` se descartan y el `<summary>` queda como linea en negrita.
 La primera pagina lleva la fecha de hoy (dd/mm/aaaa) arriba a la derecha, dentro del margen, al 80%
 de opacidad y con el tamano del cuerpo.
 
-Cada `## ` y `### ` lleva en el margen su numero de seccion (1, 1.1, ...), para poder citarla.
+Cada `## `, `### ` y `#### ` lleva en el margen su numero de seccion (1, 1.1, 1.1.1, ...), para poder
+citarla. `#### ` (y mas profundos) tiene el estilo de `### `.
 
 Un bloque que no llega a mostrar MIN_LINES lineas empieza en la columna o pagina siguiente, y un
 titulo (o un parrafo todo en negrita) va pegado al comienzo de lo que le sigue. Si aun asi una
@@ -652,7 +653,7 @@ def bands(story, cols):
 def story_from(text, body, head, sub, title_style, quote, figure, table, code, page_h, simple=False):
     title, story = None, []
     text, codes = fences(text)
-    section, subsection = 0, 0
+    section, subsection, point = 0, 0, 0
 
     def numbered(style, ref, line):
         h = Head(inline(line), style)
@@ -707,11 +708,15 @@ def story_from(text, body, head, sub, title_style, quote, figure, table, code, p
                 story.append(Figures([f], page_h))
         elif all(l.startswith(">") for l in lines):
             story.append(Block(inline(" ".join(l[1:].strip() for l in lines)), quote))
+        elif re.match(r"#{4,} ", line):
+            # cuarto nivel o mas: mismo estilo que ###, numerado debajo de el
+            point += 1
+            story.append(numbered(sub, f"{section}.{subsection}.{point}", line.split(" ", 1)[1]))
         elif line.startswith("### "):
-            subsection += 1
+            subsection, point = subsection + 1, 0
             story.append(numbered(sub, f"{section}.{subsection}", line[4:]))
         elif line.startswith("## "):
-            section, subsection = section + 1, 0
+            section, subsection, point = section + 1, 0, 0
             story.append(numbered(head, str(section), line[3:]))
         elif line.startswith("# ") and title is None and not story:
             title = Head(inline(line[2:]), title_style)

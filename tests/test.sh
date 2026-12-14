@@ -81,6 +81,11 @@ alto() { pdftotext -bbox "$t/learn.pdf" - | grep ">$1<" | head -1 | sed -E 's/.*
 [[ $(echo "$(alto 2) * 2 <= $(alto otra) * 1.15" | bc) == 1 ]] || falla "el numero mide la mitad del texto"
 grep -aq '/ca \.55' "$t/learn.pdf" || falla "el numero tiene 55%% de opacidad"
 
+printf '# Titulo\n\n## Uno\n\n### Sub\n\n#### Detalle\n\nTexto del detalle.\n\n#### Otro\n\nMas texto.\n\n### Sub dos\n\n#### Tercero\n\nFin.\n' > "$t/h4.md"
+md2pdf simple "$t/h4.md" >/dev/null || falla "un .md con #### se convierte"
+texto=$(pdftotext -raw "$t/h4.pdf" - | tr '\n' ' ')
+[[ $texto != *"####"* && $texto == *"1.1.1 Detalle"*"1.1.2 Otro"*"1.2 Sub dos"*"1.2.1 Tercero"* ]] || falla "#### es un titulo numerado bajo su ### ($texto)"
+
 echo x > "$t/a.txt"
 md2pdf simple "$t/a.txt" 2>/dev/null && falla "un archivo que no es .md se rechaza"
 
