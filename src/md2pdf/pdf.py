@@ -135,14 +135,15 @@ def cite_marks(numbers):
 def citations(text):
     """Doc de learn: un enlace a una fuente de la bibliografia pasa a ser el numero de esa fuente.
     Entre parentesis el numero reemplaza al texto del enlace (y a los parentesis, si solo hay citas);
-    en la prosa el texto queda y el numero va detras. En la bibliografia cada fuente lleva su numero
-    y su enlace completo a la vista."""
+    en la prosa el texto queda y el numero va detras. Una cita sin enlace, (Apellido, ...), tambien
+    pasa a ser el numero si el apellido es de una sola fuente. En la bibliografia cada fuente lleva su
+    numero y su enlace completo a la vista."""
     m = BIBLIOGRAPHY.search(text)
     if not m:
         return text
     end = re.search(r"(?m)^## ", text[m.end():])
     body, biblio, rest = text[:m.start()], text[m.start():m.end() + (end.start() if end else len(text))], text[m.end() + end.start():] if end else ""
-    number, n = {}, 0
+    number, authors, n = {}, {}, 0
 
     def source(line):
         nonlocal n
@@ -151,6 +152,10 @@ def citations(text):
         n += 1
         for url in LINK.findall(line):
             number.setdefault(url[1], n)
+        # el autor es lo que va antes de la primera coma, punto o enlace
+        author = re.split(r",|\. |\[", re.sub(r"^\s*[-*] ", "", line), maxsplit=1)[0]
+        for name in set(re.findall(r"\b[A-ZÁÉÍÓÚÑ][\w'-]{2,}", author)):
+            authors.setdefault(name, set()).add(n)
         item = LINK.sub(lambda l: f"{l[1]} [{l[2]}]({l[2]})", re.sub(r"^\s*[-*] ", "", line))
         return f"{n}. \x04{n}\x04{item}"
 
@@ -161,7 +166,10 @@ def citations(text):
         space, inside = p.group(1), p.group(2)
         links = [l for l in LINK.finditer(inside) if cited(l[2])]
         if not links:
-            return p.group(0)
+            # cita sin enlace: (Apellido, ...)
+            name = re.match(r"([A-ZÁÉÍÓÚÑ][\w'-]+),", inside)
+            sources = authors.get(name[1], ()) if name else ()
+            return f"\x03{next(iter(sources))}\x03" if len(sources) == 1 else p.group(0)
         if not re.sub(r"[\s,;]|\by\b", "", LINK.sub(lambda l: "" if cited(l[2]) else l[0], inside)):
             # solo citas: el numero va pegado a la palabra de antes
             return "\x03" + ",".join(dict.fromkeys(str(number[l[2]]) for l in links)) + "\x03"

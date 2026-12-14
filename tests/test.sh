@@ -66,12 +66,13 @@ printf '# Titulo\n\n[![](./foto.png)](https://x.org/local)\n' > "$t/local.md"
 md2pdf simple "$t/local.md" >/dev/null && (( $(imagenes "$t/local.pdf") == 1 )) || falla "una imagen local con enlace se inserta"
 
 # doc de learn: las citas pasan a numeros que llevan a la bibliografia
-printf '# Tema\n\n## Marco\n\nUna idea citada ([Autor, "Obra"](https://a.org/obra)) y otra ([B](https://b.org/b), que agrega algo). Según [Autor](https://a.org/obra) es asi.\n\n## Fuentes\n\n- Autor, ["Obra"](https://a.org/obra), 2020.\n- B, [sitio](https://b.org/b).\n' > "$t/learn.md"
+printf '# Tema\n\n## Marco\n\nUna idea citada ([Autor, "Obra"](https://a.org/obra)) y otra ([B](https://b.org/b), que agrega algo). Según [Autor](https://a.org/obra) es asi. Un libro lo dice (Reilly, *Libro*, cap. 5, "Plantillas", págs. 1 a 2) y lo repite (Reilly, cap. 2). Algo (Nadie, cap. 1) queda.\n\n## Fuentes\n\n- Autor, ["Obra"](https://a.org/obra), 2020.\n- B, [sitio](https://b.org/b).\n- Tanya Reilly, *Libro*, 2022, cap. 2 y cap. 5.\n' > "$t/learn.md"
 md2pdf learn "$t/learn.md" >/dev/null || falla "un doc de learn se convierte"
 md2pdf learn-paginado "$t/learn.md" >/dev/null || falla "un doc de learn se convierte paginado"
 [[ $(hoja "$t/learn-paginado.pdf") == 842*x595* ]] || falla "el doc de learn paginado es una hoja A4 apaisada"
 texto=$(pdftotext "$t/learn.pdf" - | tr '\n' ' ')
 [[ $texto == *"Una idea citada1 y otra (2, que agrega algo). Según Autor1 es asi."* ]] || falla "cada cita queda como el numero de su fuente ($texto)"
+[[ $texto == *"Un libro lo dice3 y lo repite3. Algo (Nadie, cap. 1) queda."* ]] || falla "una cita sin enlace, (Apellido, ...), es el numero de la fuente de ese autor ($texto)"
 [[ $texto == *"https://a.org/obra"*"https://b.org/b"* ]] || falla "la bibliografia muestra el enlace completo ($texto)"
 alto() { pdftotext -bbox "$t/learn.pdf" - | grep ">$1<" | head -1 | sed -E 's/.*yMin="([0-9.]+)" xMax="[0-9.]+" yMax="([0-9.]+)".*/\2-\1/' | bc; }
 [[ $(echo "$(alto 2) * 2 <= $(alto otra) * 1.15" | bc) == 1 ]] || falla "el numero mide la mitad del texto"
