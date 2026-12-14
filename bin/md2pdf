@@ -28,16 +28,22 @@ convertir() {
 log=$(mktemp); tmp=$(mktemp -d)
 trap 'rm -rf "$log" "$tmp"' EXIT
 
+fuentes=""
 case "$modo" in
   simple)   salida="$base.pdf";        convertir "$entrada" -f simple -o "$salida" ;;
   doble)    salida="$base-doble.pdf";  convertir "$entrada" -f columnas -o "$salida" ;;
-  learn)    salida="$base.pdf";        convertir "$entrada" -f simple --learn -o "$salida" ;;
+  learn)    salida="$base.pdf";        fuentes="$base-fuentes.pdf"
+            rm -f "$fuentes"; convertir "$entrada" -f simple --fuentes "$fuentes" -o "$salida" ;;
   paginado|learn-paginado)
             salida="$base-paginado.pdf"
-            extra=(); [[ "$modo" == learn-* ]] && extra=(--learn)
+            extra=(); [[ "$modo" == learn-* ]] && { fuentes="$base-fuentes-paginado.pdf"; rm -f "$fuentes"; extra=(--fuentes "$tmp/fuentes.pdf"); }
             convertir "$entrada" -f simple --margen 0.3 "${extra[@]}" -o "$tmp/simple.pdf" &&
-              py "$src/paginar.py" "$tmp/simple.pdf" -o "$salida" >>"$log" 2>&1 ;;
+              py "$src/paginar.py" "$tmp/simple.pdf" -o "$salida" >>"$log" 2>&1 &&
+              # sin seccion de fuentes no hay bibliografia que paginar
+              { [[ ! -f "$tmp/fuentes.pdf" ]] || py "$src/paginar.py" "$tmp/fuentes.pdf" -o "$fuentes" >>"$log" 2>&1; } ;;
 esac || falla "$(tail -n 3 "$log")"
 
-aviso "PDF listo: $(basename "$salida")"
+[[ -n "$fuentes" && -f "$fuentes" ]] || fuentes=""
+aviso "PDF listo: $(basename "$salida")${fuentes:+ y $(basename "$fuentes")}"
 echo "$salida"
+[[ -z "$fuentes" ]] || echo "$fuentes"

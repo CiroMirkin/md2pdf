@@ -65,19 +65,21 @@ grep -aq "$web/destino" "$t/rota.pdf" && grep -aq 'http://127.0.0.1:1/b.png' "$t
 printf '# Titulo\n\n[![](./foto.png)](https://x.org/local)\n' > "$t/local.md"
 md2pdf simple "$t/local.md" >/dev/null && (( $(imagenes "$t/local.pdf") == 1 )) || falla "una imagen local con enlace se inserta"
 
-# doc de learn: las citas pasan a numeros que llevan a la bibliografia
-printf '# Tema\n\n## Marco\n\nUna idea citada ([Autor, "Obra"](https://a.org/obra)) y otra ([B](https://b.org/b), que agrega algo). Según [Autor](https://a.org/obra) es asi. Un libro lo dice (Reilly, *Libro*, cap. 5, "Plantillas", págs. 1 a 2) y lo repite (Reilly, cap. 2). Algo (Nadie, cap. 1) queda.\n\n## Fuentes\n\n- Autor, ["Obra"](https://a.org/obra), 2020.\n- B, [sitio](https://b.org/b).\n- Tanya Reilly, *Libro*, 2022, cap. 2 y cap. 5.\n' > "$t/learn.md"
+# doc de learn: las citas pasan a numeros y la bibliografia va en un PDF aparte
+printf '# Tema\n\n## Marco\n\nUna idea citada ([Autor, "Obra"](https://a.org/obra)) y otra ([B](https://b.org/b), que agrega algo). Según [Autor](https://a.org/obra) es asi. Un libro lo dice (Reilly, *Libro*, cap. 5, "Plantillas", págs. 1 a 2) y lo repite (Reilly, cap. 2). Algo (Nadie, cap. 1) queda.\n\n## Fuentes\n\n- Autor, ["Obra"](https://a.org/obra), 2020.\n- B, [sitio](https://b.org/b).\n- Tanya Reilly, *Libro*, 2022, cap. 2 y cap. 5.\n\n## Anexo\n\nDespues de las fuentes.\n' > "$t/learn.md"
 md2pdf learn "$t/learn.md" >/dev/null || falla "un doc de learn se convierte"
 md2pdf learn-paginado "$t/learn.md" >/dev/null || falla "un doc de learn se convierte paginado"
-[[ $(hoja "$t/learn-paginado.pdf") == 842*x595* ]] || falla "el doc de learn paginado es una hoja A4 apaisada"
+for f in learn-fuentes.pdf learn-fuentes-paginado.pdf; do [[ -s "$t/$f" ]] || falla "la bibliografia queda en su propio PDF (falta $f)"; done
+[[ $(hoja "$t/learn-paginado.pdf") == 842*x595* && $(hoja "$t/learn-fuentes-paginado.pdf") == 842*x595* ]] || falla "en paginado, el doc y la bibliografia son hojas A4 apaisadas"
 texto=$(pdftotext "$t/learn.pdf" - | tr '\n' ' ')
 [[ $texto == *"Una idea citada1 y otra (2, que agrega algo). Según Autor1 es asi."* ]] || falla "cada cita queda como el numero de su fuente ($texto)"
 [[ $texto == *"Un libro lo dice3 y lo repite3. Algo (Nadie, cap. 1) queda."* ]] || falla "una cita sin enlace, (Apellido, ...), es el numero de la fuente de ese autor ($texto)"
-[[ $texto == *"https://a.org/obra"*"https://b.org/b"* ]] || falla "la bibliografia muestra el enlace completo ($texto)"
+[[ $texto != *"Fuentes"* && $texto != *"https://a.org/obra"* && $texto == *"Despues de las fuentes."* ]] || falla "el doc no lleva la bibliografia pero si lo que la sigue ($texto)"
+fuentes=$(pdftotext "$t/learn-fuentes.pdf" - | tr '\n' ' ')
+[[ $fuentes == *"Fuentes"*"(1) Autor"*"https://a.org/obra"*"(2) B"*"https://b.org/b"*"(3) Tanya Reilly"* && $fuentes != *"Una idea"* ]] || falla "el PDF de fuentes numera cada fuente con su enlace completo ($fuentes)"
 alto() { pdftotext -bbox "$t/learn.pdf" - | grep ">$1<" | head -1 | sed -E 's/.*yMin="([0-9.]+)" xMax="[0-9.]+" yMax="([0-9.]+)".*/\2-\1/' | bc; }
 [[ $(echo "$(alto 2) * 2 <= $(alto otra) * 1.15" | bc) == 1 ]] || falla "el numero mide la mitad del texto"
 grep -aq '/ca \.55' "$t/learn.pdf" || falla "el numero tiene 55%% de opacidad"
-grep -aq '/Dest' "$t/learn.pdf" || falla "el numero enlaza a su fuente en la bibliografia"
 
 echo x > "$t/a.txt"
 md2pdf simple "$t/a.txt" 2>/dev/null && falla "un archivo que no es .md se rechaza"

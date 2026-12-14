@@ -28,8 +28,8 @@ Es para quien escribe notas, apuntes o documentación en Markdown y quiere pasar
 | PDF simple | `nombre.pdf` | A4, una columna |
 | PDF doble | `nombre-doble.pdf` | A4, dos columnas justificado |
 | PDF paginado | `nombre-paginado.pdf` | Simple, con dos páginas por cara para imprimir doble faz |
-| PDF learn | `nombre.pdf` | Simple, para un doc de learn: cada cita es un número que lleva a la bibliografía |
-| PDF learn paginado | `nombre-paginado.pdf` | Paginado, con las citas de learn |
+| PDF learn | `nombre.pdf` y `nombre-fuentes.pdf` | Simple, para un doc de learn: cada cita es un número y la bibliografía va en un PDF aparte |
+| PDF learn paginado | `nombre-paginado.pdf` y `nombre-fuentes-paginado.pdf` | Paginado, con las citas de learn |
 
 ## Instalación
 
@@ -54,13 +54,13 @@ Desde la terminal:
 md2pdf simple archivo.md      # archivo.pdf
 md2pdf doble archivo.md       # archivo-doble.pdf
 md2pdf paginado archivo.md    # archivo-paginado.pdf
-md2pdf learn doc.md           # doc.pdf, con citas numeradas
-md2pdf learn-paginado doc.md  # doc-paginado.pdf, con citas numeradas
+md2pdf learn doc.md           # doc.pdf y doc-fuentes.pdf
+md2pdf learn-paginado doc.md  # doc-paginado.pdf y doc-fuentes-paginado.pdf
 ```
 
-En los modos learn, un enlace a una fuente de la sección `## Fuentes` pasa a ser el número de esa fuente: arriba, a la mitad del tamaño del texto, al 55% de opacidad y enlazado a la bibliografía. Si la cita va sola entre paréntesis, `([Autor](url))`, el número reemplaza al paréntesis; en medio de la prosa el texto del enlace queda y el número va detrás. La bibliografía numera las fuentes y muestra cada enlace completo. Los enlaces que no están en `## Fuentes` no cambian.
+En los modos learn, un enlace a una fuente de la sección `## Fuentes` pasa a ser el número de esa fuente: arriba, a la mitad del tamaño del texto, y al 55% de opacidad. Una cita sin enlace con la forma `(Apellido, ...)` también pasa a ser el número, si el apellido es de una sola fuente. Si la cita va sola entre paréntesis, `([Autor](url))`, el número reemplaza al paréntesis; en medio de la prosa el texto del enlace queda y el número va detrás. La bibliografía sale del documento y va a su propio PDF, con las fuentes numeradas y cada enlace completo. Los enlaces que no están en `## Fuentes` no cambian.
 
-El comando imprime la ruta del PDF generado. Con `MD2PDF_SILENCIO=1` no muestra la notificación de escritorio.
+El comando imprime la ruta de cada PDF generado. Con `MD2PDF_SILENCIO=1` no muestra la notificación de escritorio.
 
 ## Cómo funciona
 
